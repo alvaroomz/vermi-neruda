@@ -1,4 +1,4 @@
--- VermiPlato / Café Neruda
+-- VermiPlato / Café Nerudaa
 -- Motor: PostgreSQL (Neon). Ejecuta este archivo completo en el SQL Editor de Neon.
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
