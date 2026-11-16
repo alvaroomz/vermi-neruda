@@ -50,17 +50,37 @@
   function updateFab() { countEl.textContent = String(cartCount()); }
   function openPanel() { panel.classList.add("vp-open"); render(); }
   function closePanel() { panel.classList.remove("vp-open"); }
-  function addProduct(code, name, price) {
+  function addProduct(code, name, price, variant = "") {
     if (!code) return;
-    const existing = state.cart.find((item) => item.code === code);
-    if (existing) existing.quantity += 1;
-    else state.cart.push({ code, name: name || code, price: Number(price || 0), quantity: 1 });
+
+    const cleanVariant = String(variant || "").trim();
+
+    const existing = state.cart.find(
+      (item) =>
+        item.code === code &&
+        (item.variant || "") === cleanVariant
+    );
+
+    if (existing) {
+      existing.quantity += 1;
+    } else {
+      state.cart.push({
+        code,
+        name: name || code,
+        variant: cleanVariant,
+        price: Number(price || 0),
+        quantity: 1
+      });
+    }
+
     updateFab();
-    const oldView = state.view;
-    if (oldView === "cart") renderCart();
+
+    if (state.view === "cart") renderCart();
+
     const toast = document.createElement("div");
     toast.textContent = `${name || "Producto"} agregado al pedido`;
     toast.style.cssText = "position:fixed;z-index:100000;top:70px;left:16px;max-width:calc(100vw - 32px);padding:10px 13px;border-radius:10px;background:#243c2d;color:white;font:12px Arial;box-shadow:0 5px 18px #0003";
+
     document.body.appendChild(toast);
     setTimeout(() => toast.remove(), 1600);
   }
@@ -117,7 +137,7 @@
   const dineInQuestions = [
     { key: "tableNumber", prompt: "¿En qué mesa te encuentras?", required: true, placeholder: "Número o nombre de mesa" },
     { key: "name", prompt: "¿A nombre de quién registramos el pedido?", required: true, placeholder: "Tu nombre" },
-    { key: "phone", prompt: "¿Cuál es tu teléfono de contacto? (opcional)", required: false, placeholder: "Teléfono" , type: "tel"},
+    { key: "phone", prompt: "¿Cuál es tu teléfono de contacto? (opcional)", required: false, placeholder: "Teléfono", type: "tel" },
     { key: "paymentMethod", prompt: "¿Cómo prefieres pagar?", required: true, choices: ["Pagar en caja", "Efectivo", "Tarjeta", "Transferencia"] },
     { key: "notes", prompt: "¿Alguna indicación para cocina? (opcional)", required: false, placeholder: "Ej. Sin azúcar / Ninguna" }
   ];
@@ -285,7 +305,11 @@
           cashChangeFor: state.answers.cashChangeFor || "",
           notes: state.answers.notes || "",
           tableNumber: state.answers.tableNumber || "",
-          items: state.cart.map((item) => ({ code: item.code, quantity: item.quantity }))
+          items: state.cart.map((item) => ({
+            code: item.code,
+            quantity: item.quantity,
+            variant: item.variant || ""
+          }))
         })
       });
       const data = await response.json();
@@ -359,8 +383,16 @@
   document.addEventListener("click", (event) => {
     const button = event.target.closest("[data-vp-order]");
     if (!button) return;
+
     event.preventDefault();
-    addProduct(button.dataset.vpCode, button.dataset.vpName || button.dataset.vpCode, button.dataset.vpPrice || "0");
+
+    const code = button.dataset.vpCode;
+    const variant = button.dataset.vpVariant || "";
+    const baseName = button.dataset.vpName || code;
+    const name = variant ? `${baseName} (${variant})` : baseName;
+    const price = button.dataset.vpPrice || "0";
+
+    addProduct(code, name, price, variant);
   });
 
   fetch(`${API_BASE}/api/public/config?restaurant=${encodeURIComponent(RESTAURANT)}`)
@@ -373,3 +405,4 @@
 
   renderCart();
 })();
+
