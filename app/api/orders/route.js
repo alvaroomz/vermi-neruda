@@ -127,9 +127,12 @@ export async function POST(request) {
       }
       const product = productRows[0];
       const unitPrice = Number(product.price);
+      const variant = String(requested.variant || "").trim().slice(0, 60);
+
       validatedItems.push({
         code: product.code,
-        name: product.name,
+        name: variant ? `${product.name} (${variant})` : product.name,
+        variant: variant || null,
         quantity,
         unitPrice,
         lineTotal: Number((unitPrice * quantity).toFixed(2))
