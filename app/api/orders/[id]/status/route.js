@@ -1,7 +1,8 @@
 
 import { NextResponse } from "next/server";
-import { getSql } from "../../../../lib/db";
-import { isAdminRequest } from "../../../../lib/admin-auth";
+import { getSql } from "../../../../../lib/db";
+import { isAdminRequest } from "../../../../../lib/admin-auth";
+
 
 export const runtime = "nodejs";
 
