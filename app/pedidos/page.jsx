@@ -36,6 +36,7 @@ export default function PedidosPage() {
   const [filterStatus, setFilterStatus] = useState("all");
   const [search, setSearch] = useState("");
   const [updating, setUpdating] = useState(null);
+  const [deleting, setDeleting] = useState(null);
   const [notice, setNotice] = useState("");
   const [noticeLink, setNoticeLink] = useState("");
 
@@ -131,6 +132,50 @@ export default function PedidosPage() {
     }
   }
 
+
+  async function deleteOrder(order) {
+    if (updating || deleting) return;
+
+    const confirmed = window.confirm(
+      `¿Estás seguro de que deseas eliminar el pedido #${order.order_number}?\n\nEsta acción es permanente y no se puede deshacer.`
+    );
+
+    if (!confirmed) return;
+
+    setDeleting(order.order_number);
+    setNotice("");
+    setNoticeLink("");
+
+    try {
+      const response = await fetch(
+        `/api/orders/${encodeURIComponent(order.order_number)}`,
+        { method: "DELETE" }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "No se pudo eliminar el pedido.");
+      }
+
+      setOrders((current) =>
+        current.filter(
+          (item) =>
+            String(item.order_number) !== String(order.order_number)
+        )
+      );
+
+      setNotice(`El pedido #${order.order_number} se eliminó correctamente.`);
+
+    } catch (error) {
+      setNotice(error.message);
+
+    } finally {
+      setDeleting(null);
+    }
+  }
+
+
   function exportCSV() {
     const headers = ["Pedido", "Cliente", "Tipo", "Estado", "Total", "Pago", "Fecha"];
     const rows = filteredOrders.map((o) => [o.order_number, o.customer_name, TYPE_LABEL[o.order_type], STATUS[o.status]?.label || o.status, o.total, o.payment_method, new Date(o.created_at).toLocaleString("es-MX")]);
@@ -209,14 +254,46 @@ export default function PedidosPage() {
             <button className="outline-button" onClick={() => { setFilterStatus("all"); setFilterType("all"); setSearch(""); }}>Limpiar filtros</button>
           </div>
           <div className="filter-tabs">
-            {[["all","Todos"],["new","Nuevos"],["accepted","Tomados"],["preparing","En preparación"],["on_the_way","En camino"],["completed","Entregados"],["cancelled","Cancelados"]].map(([value,label]) => <button key={value} className={filterStatus === value ? "selected" : ""} onClick={() => setFilterStatus(value)}>{label}<span>{value === "all" ? orders.length : orders.filter((o) => o.status === value).length}</span></button>)}
+            {[["all", "Todos"], ["new", "Nuevos"], ["accepted", "Tomados"], ["preparing", "En preparación"], ["on_the_way", "En camino"], ["completed", "Entregados"], ["cancelled", "Cancelados"]].map(([value, label]) => <button key={value} className={filterStatus === value ? "selected" : ""} onClick={() => setFilterStatus(value)}>{label}<span>{value === "all" ? orders.length : orders.filter((o) => o.status === value).length}</span></button>)}
           </div>
           <div className="table-head"><h2>Pedidos recientes</h2><span>{filteredOrders.length} resultado(s)</span></div>
           {loading ? <div className="empty-state">Cargando pedidos…</div> : filteredOrders.length === 0 ? <div className="empty-state">Todavía no hay pedidos que coincidan con estos filtros.</div> : <div className="table-wrap">
             <table>
               <thead><tr><th>PEDIDO</th><th>CLIENTE</th><th>TIPO</th><th>ESTADO</th><th>IMPORTE</th><th>PAGO</th><th>FECHA</th><th>ACCIONES</th></tr></thead>
               <tbody>{filteredOrders.map((order) => <tr key={order.order_number} className={order.status === "new" ? "row-new" : order.status === "completed" ? "row-completed" : ""}>
-                <td><b>#{String(order.order_number).padStart(4, "0")}</b><small>{Array.isArray(order.items) ? order.items.reduce((sum, item) => sum + Number(item.quantity || 0), 0) : 0} artículo(s)</small></td>
+
+                <td>
+                  <div style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px"
+                  }}>
+                    <b>#{String(order.order_number).padStart(4, "0")}</b>
+
+                    <button
+                      type="button"
+                      className="btn-danger"
+                      title="Eliminar pedido"
+                      aria-label={`Eliminar pedido ${order.order_number}`}
+                      disabled={Boolean(updating) || String(deleting) === String(order.order_number)}
+                      onClick={() => deleteOrder(order)}
+                      style={{
+                        padding: "5px 9px",
+                        fontSize: "12px",
+                        minWidth: "auto"
+                      }}
+                    >
+                      {String(deleting) === String(order.order_number) ? "..." : "🗑"}
+                    </button>
+                  </div>
+
+                  <small>
+                    {Array.isArray(order.items)
+                      ? order.items.reduce((sum, item) => sum + Number(item.quantity || 0), 0)
+                      : 0} artículo(s)
+                  </small>
+                </td>
+
                 <td><b>{order.customer_name}</b><small>{order.order_type === "delivery" ? (order.customer_phone || "Sin teléfono") : `Mesa ${order.table_number || "—"}`}</small></td>
                 <td><span className={`type-pill ${order.order_type}`}>{order.order_type === "delivery" ? "🛵 Domicilio" : "🍽 Restaurante"}</span></td>
                 <td><span className={`status-pill ${STATUS[order.status]?.color || "gray"}`}>{STATUS[order.status]?.label || order.status}</span></td>
