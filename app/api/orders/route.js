@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { getSql } from "../../../lib/db";
-import { isAdminRequest } from "../../../lib/admin-auth";
+import { getSql } from "../../../../lib/db";
+import { isAdminRequest } from "../../../../lib/admin-auth";
 import { corsJson, corsOptions } from "../../../lib/cors";
 
 export const runtime = "nodejs";
